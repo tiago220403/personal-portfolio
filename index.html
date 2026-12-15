@@ -675,8 +675,8 @@
       const dt = Math.min((time - last) / 1000, .032);
       last = time;
       phase += dt;
-      const spring = start ? 420 : 17;
-      const damping = start ? 34 : 4.1;
+      const spring = start ? 420 : 15;
+      const damping = start ? 34 : 3.1;
       const restX = start ? targetX : 7 * Math.sin(phase * 1.45);
       const restY = start ? targetY : 2 * Math.sin(phase * 2.9);
       vx += (spring * (restX - x) - damping * vx) * dt;
@@ -698,7 +698,7 @@
       start = null;
       badge.removeAttribute("data-held");
       targetX = targetY = 0;
-      vx = Math.max(-650, Math.min(650, vx));
+      vx = Math.max(-760, Math.min(760, vx * 1.12));
       vy = Math.max(-450, Math.min(450, vy));
     }
 
