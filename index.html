@@ -659,31 +659,38 @@
     let x = 0, y = 0, vx = 0, vy = 0;
     let request = 0, last = 0;
     let targetX = 0, targetY = 0;
+    let visible = false;
+    let phase = 0;
 
     function draw() {
       const center = stage.clientWidth / 2;
       const top = stage.clientHeight * .34 + y;
-      const angle = Math.max(-32, Math.min(32, 4 - x * .075 - vx * .012));
+      const angle = Math.max(-32, Math.min(32, 4 + x * .12 - vx * .016));
       badge.style.transform = `translate(calc(-50% + ${x}px), ${y}px) rotate(${angle}deg)`;
-      const path = `M ${center} 0 Q ${center + x * .18} ${top * .59} ${center + x} ${top + 9}`;
+      const path = `M ${center} 0 Q ${center + x * .27 - vx * .045} ${top * .59} ${center + x} ${top + 9}`;
       cord.forEach((line) => line.setAttribute("d", path));
     }
 
     function swing(time) {
       const dt = Math.min((time - last) / 1000, .032);
       last = time;
-      const spring = start ? 420 : 22;
-      const damping = start ? 34 : 5.7;
-      vx += (spring * (targetX - x) - damping * vx) * dt;
-      vy += (spring * (targetY - y) - damping * vy) * dt;
+      phase += dt;
+      const spring = start ? 420 : 17;
+      const damping = start ? 34 : 4.1;
+      const restX = start ? targetX : 7 * Math.sin(phase * 1.45);
+      const restY = start ? targetY : 2 * Math.sin(phase * 2.9);
+      vx += (spring * (restX - x) - damping * vx) * dt;
+      vy += (spring * (restY - y) - damping * vy) * dt;
       x += vx * dt;
       y += vy * dt;
-      if (start || Math.hypot(x, y, vx, vy) > .3) {
-        request = requestAnimationFrame(swing);
-      } else {
-        x = y = vx = vy = request = 0;
-      }
       draw();
+      request = visible || start ? requestAnimationFrame(swing) : 0;
+    }
+
+    function resume() {
+      if (request || reduced.matches || (!visible && !start)) return;
+      last = performance.now();
+      request = requestAnimationFrame(swing);
     }
 
     function release() {
@@ -697,15 +704,13 @@
 
     badge.addEventListener("pointerdown", (event) => {
       if (reduced.matches || start || event.button !== 0) return;
-      cancelAnimationFrame(request);
       vx = vy = 0;
       targetX = x;
       targetY = y;
       start = { id: event.pointerId, x: event.clientX - x, y: event.clientY - y };
       badge.setPointerCapture(event.pointerId);
       badge.setAttribute("data-held", "");
-      last = performance.now();
-      request = requestAnimationFrame(swing);
+      resume();
     });
 
     badge.addEventListener("pointermove", (event) => {
@@ -722,14 +727,15 @@
 
     badge.addEventListener("click", (event) => {
       if (event.detail || reduced.matches || start) return;
-      cancelAnimationFrame(request);
-      vx = 190;
-      last = performance.now();
-      request = requestAnimationFrame(swing);
+      vx += 190;
+      resume();
     });
 
     reduced.addEventListener("change", () => {
-      if (!reduced.matches) return;
+      if (!reduced.matches) {
+        resume();
+        return;
+      }
       const pointerId = start?.id;
       start = null;
       if (pointerId != null && badge.hasPointerCapture(pointerId)) badge.releasePointerCapture(pointerId);
@@ -739,6 +745,10 @@
       draw();
     });
 
+    new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      resume();
+    }).observe(stage);
     new ResizeObserver(draw).observe(stage);
     draw();
   }
