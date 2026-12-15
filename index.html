@@ -330,6 +330,28 @@
     html{scroll-behavior:auto}
     .story-progress,.cursor-halo,.spotlight{display:none}
   }
+
+  .badge-stage{position:relative; height:420px; width:100%; min-width:0; overflow:hidden; isolation:isolate; color:#eee}
+  .badge-cord{position:absolute; inset:0; width:100%; height:100%; pointer-events:none; overflow:visible}
+  .badge-cord path{fill:none; stroke:#989898; stroke-width:5; stroke-linecap:round}
+  .badge-cord path+path{stroke:#333; stroke-width:2; transform:translateX(1px)}
+  .id-badge{position:absolute; top:34%; left:50%; width:154px; padding:9px; display:grid; gap:6px;
+    transform:translate(-50%,0) rotate(4deg); transform-origin:50% 0; text-align:left; color:inherit;
+    background:linear-gradient(153deg,#2d2d2d,#111 68%); border:1px solid #656565;
+    border-radius:14px; box-shadow:0 16px 36px #000a; font:inherit; user-select:none; cursor:grab; touch-action:none}
+  .id-badge[data-held]{cursor:grabbing}
+  .id-badge:focus-visible{outline:2px solid white; outline-offset:5px}
+  .badge-slot{width:22px; height:4px; margin:auto; background:#080808; border-radius:4px}
+  .id-badge img{display:block; width:100%; aspect-ratio:1; object-fit:cover; background:radial-gradient(at 30% 10%,#747474,#292929); border-radius:8px; pointer-events:none}
+  .id-badge strong{font-size:13px; font-weight:600; margin-inline:4px}
+  .id-badge small{font-size:9px; margin:0 4px 4px; letter-spacing:.13em; text-transform:uppercase; color:#bbb}
+  @media(min-width:900px){
+    .shell main{grid-template-columns:minmax(320px,1.02fr) minmax(220px,1.35fr) max-content}
+    .badge-stage{height:clamp(420px,57vh,580px)}
+    .id-badge{width:clamp(154px,12.3vw,211px)}
+  }
+  @media(max-width:899px){.badge-stage{height:345px}}
+  @media(prefers-reduced-motion:reduce){.id-badge{cursor:default;touch-action:auto}}
 </style>
 </head>
 <body id="top">
@@ -376,6 +398,18 @@
         <span><b>Email</b> · titicacoo005@gmail.com</span>
         <span><b>Tel</b> · +55 21 98927-5740</span>
       </div>
+    </div>
+
+    <div class="badge-stage">
+      <svg class="badge-cord" aria-hidden="true">
+        <path d=""></path><path d=""></path>
+      </svg>
+      <button type="button" class="id-badge" aria-label="Balançar o crachá de Tiago Portella">
+        <span class="badge-slot" aria-hidden="true"></span>
+        <img src="./cracha-tiago.png" width="420" height="420" alt="" draggable="false" />
+        <strong>Tiago Portella</strong>
+        <small>Web Developer</small>
+      </button>
     </div>
 
     <aside class="cascade" aria-label="Principais tecnologias">
@@ -466,7 +500,7 @@
       titicacoo005@gmail.com
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M7 17L17 7M17 7H9M17 7V15" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
     </a>
-    <a class="link" href="tel:+5521989275740">+55 21 98927-5740</a>
+    <a class="link" href="https://wa.me/5521989275740" target="_blank" rel="noopener noreferrer" aria-label="Conversar pelo WhatsApp com +55 21 98927-5740 (abre em nova aba)">+55 21 98927-5740</a>
     <a class="link" href="https://www.linkedin.com/in/tiago-portella-53aa76264/" target="_blank" rel="noopener">LinkedIn ↗</a>
   </div>
 </section>
@@ -501,6 +535,12 @@
 
       gsap.to(".shell .col-main", {
         y: -36,
+        ease: "none",
+        scrollTrigger: { trigger: ".shell", start: "top top", end: "bottom top", scrub: .55 }
+      });
+
+      gsap.to(".badge-stage", {
+        y: 26,
         ease: "none",
         scrollTrigger: { trigger: ".shell", start: "top top", end: "bottom top", scrub: .55 }
       });
@@ -605,6 +645,94 @@
         spotlights.forEach((layer) => layer.remove());
       };
     });
+  }
+
+
+  {
+    const stage = document.querySelector(".badge-stage");
+    const badge = stage.querySelector(".id-badge");
+    const cord = [...stage.querySelectorAll("path")];
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+    let start = null;
+    let x = 0, y = 0, vx = 0, vy = 0;
+    let request = 0, last = 0;
+
+    function draw() {
+      const center = stage.clientWidth / 2;
+      const top = stage.clientHeight * .34 + y;
+      const angle = Math.max(-32, Math.min(32, 4 - x * .24));
+      badge.style.transform = `translate(calc(-50% + ${x}px), ${y}px) rotate(${angle}deg)`;
+      const path = `M ${center} 0 Q ${center + x * .18} ${top * .59} ${center + x} ${top + 9}`;
+      cord.forEach((line) => line.setAttribute("d", path));
+    }
+
+    function swing(time) {
+      const dt = Math.min((time - last) / 1000, .032);
+      last = time;
+      vx += (-34 * x - 5.2 * vx) * dt;
+      vy += (-47 * y - 7 * vy) * dt;
+      x += vx * dt;
+      y += vy * dt;
+      if (Math.hypot(x, y, vx, vy) > .3) {
+        request = requestAnimationFrame(swing);
+      } else {
+        x = y = vx = vy = request = 0;
+      }
+      draw();
+    }
+
+    function release() {
+      if (!start) return;
+      start = null;
+      badge.removeAttribute("data-held");
+      last = performance.now();
+      request = requestAnimationFrame(swing);
+    }
+
+    badge.addEventListener("pointerdown", (event) => {
+      if (reduced.matches || start || event.button !== 0) return;
+      cancelAnimationFrame(request);
+      vx = vy = 0;
+      start = { id: event.pointerId, x: event.clientX - x, y: event.clientY - y };
+      badge.setPointerCapture(event.pointerId);
+      badge.setAttribute("data-held", "");
+    });
+
+    badge.addEventListener("pointermove", (event) => {
+      if (start?.id !== event.pointerId) return;
+      const limit = Math.max(12, Math.min(112, (stage.clientWidth - badge.offsetWidth) * .31));
+      x = Math.max(-limit, Math.min(limit, event.clientX - start.x));
+      y = Math.max(-45, Math.min(28, event.clientY - start.y));
+      draw();
+    });
+
+    ["pointerup", "pointercancel", "lostpointercapture"].forEach((name) => {
+      badge.addEventListener(name, (event) => {
+        if (start?.id === event.pointerId) release();
+      });
+    });
+
+    badge.addEventListener("click", (event) => {
+      if (event.detail || reduced.matches || start) return;
+      cancelAnimationFrame(request);
+      vx = 190;
+      last = performance.now();
+      request = requestAnimationFrame(swing);
+    });
+
+    reduced.addEventListener("change", () => {
+      if (!reduced.matches) return;
+      const pointerId = start?.id;
+      start = null;
+      if (pointerId != null && badge.hasPointerCapture(pointerId)) badge.releasePointerCapture(pointerId);
+      cancelAnimationFrame(request);
+      badge.removeAttribute("data-held");
+      x = y = vx = vy = request = 0;
+      draw();
+    });
+
+    new ResizeObserver(draw).observe(stage);
+    draw();
   }
 
   const toastEl = document.getElementById('toast');
